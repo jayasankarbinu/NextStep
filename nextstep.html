@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NextStep</title>
+    <style>
+        /* --- THE BUG FIX: Forces browser native dropdowns to stop using dark mode text --- */
+        :root {
+            color-scheme: light; 
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            padding: 20px; 
+            max-width: 600px; 
+            margin: auto; 
+            background-color: #f0f4f8;
+        }
+        h2 { text-align: center; color: #2c3e50; }
+        .navigation-card {
+            background-color: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.08);
+        }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #4a5568; font-size: 14px; }
+        
+        /* Upgraded Text Box Styling */
+        input[type="text"], select { 
+            width: 100%; 
+            padding: 12px 15px; 
+            box-sizing: border-box; 
+            font-size: 16px; 
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            background-color: #f8fafc;
+            color: #2d3748;
+            transition: all 0.3s ease;
+        }
+        input[type="text"]:focus, select:focus {
+            border-color: #3182ce;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.2);
+            outline: none;
+        }
+
+        /* --- CUSTOM AUTOCOMPLETE DROPDOWN STYLES --- */
+        .autocomplete-container {
+            position: relative;
+        }
+        .autocomplete-items {
+            position: absolute;
+            border: 1px solid #e2e8f0;
+            border-top: none;
+            z-index: 99;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background-color: #ffffff;
+            border-radius: 0 0 8px 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            display: none;
+        }
+        .autocomplete-item {
+            padding: 12px 15px;
+            cursor: pointer;
+            color: #2d3748;
+            border-bottom: 1px solid #edf2f7;
+            font-size: 15px;
+            transition: background-color 0.2s;
+        }
+        .autocomplete-item:hover {
+            background-color: #ebf8ff;
+        }
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        /* --- THE BUG FIX: Forces browsers to respect the background and text color during autofill --- */
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover, 
+        input:-webkit-autofill:focus, 
+        select:-webkit-autofill,
+        select:-webkit-autofill:hover,
+        select:-webkit-autofill:focus {
+            -webkit-box-shadow: 0 0 0px 1000px #f8fafc inset !important;
+            -webkit-text-fill-color: #2d3748 !important;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+
+        /* Secondary fix to force text color on the dropdown options */
+        option {
+            color: #2d3748 !important;
+            background-color: #ffffff !important;
+        }
+
+        button { 
+            background-color: #3182ce; 
+            color: white; 
+            border: none; 
+            cursor: pointer; 
+            margin-top: 10px; 
+            padding: 14px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+            width: 100%;
+        }
+        button:hover { background-color: #2b6cb0; }
+        
+        #result-panel { 
+            margin-top: 25px; 
+            padding: 20px; 
+            background-color: #f8fafc; 
+            border: 1px solid #e2e8f0; 
+            min-height: 100px; 
+            border-radius: 8px; 
+        }
+        .step-instruction { margin-bottom: 12px; line-height: 1.6; font-size: 15px; }
+
+        /* --- ABOUT MODAL & ICON STYLING --- */
+        .about-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #3182ce;
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            font-family: serif;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+            z-index: 1000;
+        }
+        .about-btn:hover {
+            transform: scale(1.1);
+            background-color: #2b6cb0;
+        }
+        
+        .modal-overlay {
+            display: none; 
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 1001;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 400px;
+            width: 90%;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 24px;
+            cursor: pointer;
+            color: #a0aec0;
+            transition: color 0.2s;
+        }
+        .close-btn:hover {
+            color: #2d3748;
+        }
+        .team-list {
+            list-style: none;
+            padding: 0;
+            margin: 20px 0;
+            color: #4a5568;
+            font-size: 18px;
+        }
+        .team-list li {
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 align="center" style="color: #2e7cd0;">NextStep</h1>
+    
+    <div class="navigation-card">
+        <!-- This dropdown controls the filter -->
+        <div class="form-group">
+            <label for="block-select">Select Region:</label>
+            <select id="block-select" onchange="updateRoomList()">
+                <option value="ALL">Entire Campus</option>
+                <option value="A">Block A</option>
+                <option value="B" selected>Block B</option>
+                <option value="C">Block C</option>
+                <option value="D">Block D</option>
+            </select>
+        </div>
+
+        <div class="form-group autocomplete-container">
+            <label for="start-room">Starting Point:</label>
+            <input type="text" id="start-room" placeholder="Type or select starting location..." autocomplete="off" oninput="showSuggestions('start-room')" onfocus="showSuggestions('start-room')">
+            <div id="start-room-list" class="autocomplete-items"></div>
+        </div>
+
+        <div class="form-group autocomplete-container">
+            <label for="end-room">Destination:</label>
+            <input type="text" id="end-room" placeholder="Type or select destination..." autocomplete="off" oninput="showSuggestions('end-room')" onfocus="showSuggestions('end-room')">
+            <div id="end-room-list" class="autocomplete-items"></div>
+        </div>
+
+        <!-- Quick Action Buttons for Restrooms -->
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <button type="button" onclick="setNearestToilet('NEAREST_GENTS')" style="background-color: #4a5568; margin-top: 0; padding: 10px; font-size: 14px;">🚹 Nearest Gents</button>
+            <button type="button" onclick="setNearestToilet('NEAREST_LADIES')" style="background-color: #4a5568; margin-top: 0; padding: 10px; font-size: 14px;">🚺 Nearest Ladies</button>
+        </div>
+
+        <button onclick="findRoute()">Get Directions</button>
+
+        <div id="result-panel">
+            <strong>Route Instructions:</strong>
+            <div id="route-output" style="margin-top: 12px; color: #718096;">Select your locations above to calculate the shortest path.</div>
+        </div>
+    </div>
+
+    <!-- Floating About Button -->
+    <div class="about-btn" onclick="toggleAbout()">i</div>
+
+    <!-- About Modal Popup -->
+    <div id="about-modal" class="modal-overlay" onclick="closeAboutOutside(event)">
+        <div class="modal-content">
+            <span class="close-btn" onclick="toggleAbout()">&times;</span>
+            <h3 style="color: #2c3e50; margin-top: 0;">About The Team</h3>
+            
+            <ul class="team-list">
+                <li>Adarsh Anoop</li>
+                <li>Jayasankar Binu</li>
+                <li>Jehan Jaison</li>
+                <li>Jewel K Jose</li>
+                <li>Jisso Raju</li>
+                <li>Sreehari Unnikrishnan</li>
+            </ul>
+            
+            <p style="color: #a0aec0; font-size: 12px; margin-top: 25px;">
+                Viswajyothi College of Engineering & Technology
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. THE BUILDING MAP DATA 
+        // ==========================================
+        const blockB = {
+            // --- GROUND FLOOR ---
+            "Porch": ["Main_Lobby"],
+            "Main_Lobby": ["Porch", "GF_Corridor_Right", "GF_Corridor_Left_Front", "Staircase_Mid_GF"],
+            "Staircase_Mid_GF": ["Main_Lobby", "Staircase_Mid_1F"],
+
+            // MAP FIX: Arranged physically from Lobby -> B103 -> B102 -> B101 so the text correctly paths through them!
+            "GF_Corridor_Right": ["Main_Lobby", "B103", "B102", "B101_Gents_Toilet"],
+            "B101_Gents_Toilet": ["GF_Corridor_Right"], "B102": ["GF_Corridor_Right"], "B103": ["GF_Corridor_Right"],
+
+            "GF_Corridor_Left_Front": ["Main_Lobby", "B104_DBMS_LAB", "B105", "B106_Ladies_Toilet", "B107", "B108_Mini_Auditorium", "GF_Passage_Way"],
+            "B104_DBMS_LAB": ["GF_Corridor_Left_Front"], "B105": ["GF_Corridor_Left_Front"], "B106_Ladies_Toilet": ["GF_Corridor_Left_Front"],
+            "B107": ["GF_Corridor_Left_Front"], "B108_Mini_Auditorium": ["GF_Corridor_Left_Front"],
+
+            "GF_Passage_Way": ["GF_Corridor_Left_Front", "B109_Reprography", "B110_Gents_Toilet", "B111_Ladies_Toilet", "Staircase_Passage_GF", "GF_Corridor_Left_Back"],
+            "B109_Reprography": ["GF_Passage_Way"], "B110_Gents_Toilet": ["GF_Passage_Way"], "B111_Ladies_Toilet": ["GF_Passage_Way"],
+            "Staircase_Passage_GF": ["GF_Passage_Way", "Staircase_Passage_1F"],
+
+            "GF_Corridor_Left_Back": ["GF_Passage_Way", "B112", "B113", "B114", "B115", "Staircase_Left_GF"],
+            "B112": ["GF_Corridor_Left_Back"], "B113": ["GF_Corridor_Left_Back"], "B114": ["GF_Corridor_Left_Back"],
+            "B115": ["GF_Corridor_Left_Back"],
+            "Staircase_Left_GF": ["GF_Corridor_Left_Back", "Staircase_Right_1F"],
+
+            // --- FIRST FLOOR ---
+            "1F_Lobby": ["Staircase_Mid_1F", "1F_Corridor_Left", "B204", "1F_Corridor_Right_Front"],
+            "B204": ["1F_Lobby"],
+            "Staircase_Mid_1F": ["Staircase_Mid_GF", "1F_Lobby", "Staircase_Mid_2F"], 
+
+            "1F_Corridor_Left": ["1F_Lobby", "B203", "B202", "B201_Ladies_Toilet"],
+            "B201_Ladies_Toilet": ["1F_Corridor_Left"], "B202": ["1F_Corridor_Left"], "B203": ["1F_Corridor_Left"],
+
+            "1F_Corridor_Right_Front": ["1F_Lobby", "B205_IC_LAB_ECE", "B206_Ladies_Toilet", "B207_HOD_ECE_DEPT", "B208_CIRCUITS_LAB_1_ECE", "B209_CIRCUITS_LAB_1_ECE", "1F_Passage_Way"],
+            "B205_IC_LAB_ECE": ["1F_Corridor_Right_Front"], "B206_Ladies_Toilet": ["1F_Corridor_Right_Front"], "B207_HOD_ECE_DEPT": ["1F_Corridor_Right_Front"],
+            "B208_CIRCUITS_LAB_1_ECE": ["1F_Corridor_Right_Front"], "B209_CIRCUITS_LAB_1_ECE": ["1F_Corridor_Right_Front"],
+
+            "1F_Passage_Way": ["1F_Corridor_Right_Front", "Staircase_Passage_1F", "1F_Corridor_Right_Back"],
+            "Staircase_Passage_1F": ["Staircase_Passage_GF", "1F_Passage_Way", "Staircase_Passage_2F"], 
+
+            "1F_Corridor_Right_Back": ["1F_Passage_Way", "B210_Gents_Toilet", "B211_Ladies_Toilet", "B212_R_and_D_COMPUTER_LAB", "B214_Gents_Toilet", "Staircase_Right_1F"],
+            "B210_Gents_Toilet": ["1F_Corridor_Right_Back"], "B211_Ladies_Toilet": ["1F_Corridor_Right_Back"], "B212_R_and_D_COMPUTER_LAB": ["1F_Corridor_Right_Back"], "B214_Gents_Toilet": ["1F_Corridor_Right_Back"],
+            "Staircase_Right_1F": ["Staircase_Left_GF", "1F_Corridor_Right_Back", "Staircase_Right_2F"],
+
+            // --- SECOND FLOOR ---
+            "2F_Lobby": ["Staircase_Mid_2F", "2F_Corridor_Left", "B303_COMPUTER_LAB_EEE", "2F_Corridor_Right_Front"],
+            "B303_COMPUTER_LAB_EEE": ["2F_Lobby"],
+            "Staircase_Mid_2F": ["Staircase_Mid_1F", "2F_Lobby"], 
+
+            "2F_Corridor_Left": ["2F_Lobby", "B302_MICRO_CONTROLLER_AND_SYSTEMS_LAB_ECE", "B301_Gents_Toilet"],
+            "B301_Gents_Toilet": ["2F_Corridor_Left"], "B302_MICRO_CONTROLLER_AND_SYSTEMS_LAB_ECE": ["2F_Corridor_Left"],
+
+            "2F_Corridor_Right_Front": ["2F_Lobby", "B304", "B305", "B306_Ladies_Toilet", "B307", "B308_COMMUNICATION_LAB_2", "B309_Gents_Toilet", "2F_Passage_Way"],
+            "B304": ["2F_Corridor_Right_Front"], "B305": ["2F_Corridor_Right_Front"], "B306_Ladies_Toilet": ["2F_Corridor_Right_Front"], 
+            "B307": ["2F_Corridor_Right_Front"], "B308_COMMUNICATION_LAB_2": ["2F_Corridor_Right_Front"], "B309_Gents_Toilet": ["2F_Corridor_Right_Front"],
+
+            "2F_Passage_Way": ["2F_Corridor_Right_Front", "Staircase_Passage_2F", "2F_Corridor_Right_Back"],
+            "Staircase_Passage_2F": ["Staircase_Passage_1F", "2F_Passage_Way"], 
+
+            "2F_Corridor_Right_Back": ["2F_Passage_Way", "B310_Ladies_Toilet", "B311_R_and_D_SEMINAR_HALL", "B313_Gents_Toilet", "Staircase_Right_2F"],
+            "B310_Ladies_Toilet": ["2F_Corridor_Right_Back"], "B311_R_and_D_SEMINAR_HALL": ["2F_Corridor_Right_Back"], "B313_Gents_Toilet": ["2F_Corridor_Right_Back"],
+            "Staircase_Right_2F": ["Staircase_Right_1F", "2F_Corridor_Right_Back"]
+        };
+
+        // ==========================================
+        // 2. UI SETUP: Searchable Input Logic
+        // ==========================================
+        let roomMap = {}; 
+        let availableRooms = []; 
+
+        function updateRoomList() {
+            const selectedBlock = document.getElementById('block-select').value;
+            
+            roomMap = {}; 
+            availableRooms = [];
+
+            const rooms = Object.keys(blockB).sort();
+
+            rooms.forEach(room => {
+                if (!room.includes("Corridor") && !room.includes("Staircase") && !room.includes("Passage") && !room.includes("Lobby")) {
+                    
+                    if (selectedBlock === "ALL" || room.startsWith(selectedBlock) || room === "Porch") {
+                        let displayName = room.replace(/_/g, " "); 
+                        roomMap[displayName.toLowerCase()] = room;
+                        availableRooms.push(displayName);
+                    }
+                }
+            });
+
+            roomMap["nearest gents toilet"] = "NEAREST_GENTS";
+            availableRooms.unshift("Nearest Gents Toilet");
+            
+            roomMap["nearest ladies toilet"] = "NEAREST_LADIES";
+            availableRooms.unshift("Nearest Ladies Toilet");
+
+            document.getElementById('start-room').value = '';
+            document.getElementById('end-room').value = '';
+        }
+
+        window.onload = updateRoomList;
+
+        function setNearestToilet(type) {
+            if (type === 'NEAREST_GENTS') {
+                document.getElementById('end-room').value = "Nearest Gents Toilet";
+            } else {
+                document.getElementById('end-room').value = "Nearest Ladies Toilet";
+            }
+        }
+
+        function showSuggestions(inputId) {
+            const input = document.getElementById(inputId);
+            const list = document.getElementById(inputId + '-list');
+            const val = input.value.toLowerCase();
+            
+            list.innerHTML = ''; 
+            
+            if (availableRooms.length === 0) {
+                list.style.display = 'none';
+                return;
+            }
+            
+            let matches = availableRooms;
+            if (val !== '') {
+                matches = availableRooms.filter(room => room.toLowerCase().includes(val));
+            }
+
+            if (matches.length > 0) {
+                matches.forEach(match => {
+                    let div = document.createElement('div');
+                    div.className = 'autocomplete-item';
+                    
+                    if (val !== '') {
+                        const regex = new RegExp(`(${val})`, "gi");
+                        div.innerHTML = match.replace(regex, "<strong>$1</strong>");
+                    } else {
+                        div.innerHTML = match;
+                    }
+                    
+                    div.onclick = function() {
+                        input.value = match;
+                        list.style.display = 'none';
+                    };
+                    list.appendChild(div);
+                });
+                list.style.display = 'block';
+            } else {
+                list.style.display = 'none';
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.autocomplete-container')) {
+                document.getElementById('start-room-list').style.display = 'none';
+                document.getElementById('end-room-list').style.display = 'none';
+            }
+        });
+
+        // ==========================================
+        // 3. THE ALGORITHM: Breadth-First Search
+        // ==========================================
+        function findShortestPath(graph, startNode, targetNode) {
+            let queue = [[startNode]];
+            let visited = new Set();
+            visited.add(startNode);
+
+            while (queue.length > 0) {
+                let currentPath = queue.shift();
+                let currentNode = currentPath[currentPath.length - 1];
+
+                if (targetNode === "NEAREST_GENTS" && currentNode.includes("Gents_Toilet")) {
+                    return currentPath;
+                }
+                if (targetNode === "NEAREST_LADIES" && currentNode.includes("Ladies_Toilet")) {
+                    return currentPath;
+                }
+                if (currentNode === targetNode) {
+                    return currentPath;
+                }
+
+                let neighbors = graph[currentNode];
+                if (neighbors) {
+                    for (let neighbor of neighbors) {
+                        if (!visited.has(neighbor)) {
+                            visited.add(neighbor);
+                            let newPath = [...currentPath, neighbor];
+                            queue.push(newPath);
+                        }
+                    }
+                }
+            }
+            return null; 
+        }
+
+        // ==========================================
+        // 4. TEXT GENERATION (Separated Numbered Steps)
+        // ==========================================
+        function formatNodeName(nodeStr) {
+            let formatted = nodeStr.replace(/_/g, " ");
+            formatted = formatted.replace(/\bGF\b/g, "Ground Floor");
+            formatted = formatted.replace(/\b1F\b/g, "First Floor");
+            formatted = formatted.replace(/\b2F\b/g, "Second Floor");
+            return formatted;
+        }
+
+        function generateTextDirections(route) {
+            if (!route || route.length === 0) return "";
+            if (route.length === 1) return "You are already at your destination.";
+
+            let instructions = [];
+            let stepCounter = 1; // Dynamic step counter to keep steps cleanly separated
+            
+            for (let i = 0; i < route.length - 1; i++) {
+                let prev = i > 0 ? route[i-1] : null;
+                let current = route[i];
+                let next = route[i+1];
+                
+                let displayNext = formatNodeName(next);
+                let passedRoomsStr = "";
+                let hasPassedRooms = false;
+                let isLandmark = false;
+
+                // Dynamically calculate rooms passed and future landmarks
+                if (current.includes("Corridor") || current.includes("Passage") || current.includes("Lobby")) {
+                    if (prev && next && blockB[current]) {
+                        let nodesInCorridor = blockB[current];
+                        let entryIdx = nodesInCorridor.indexOf(prev);
+                        let exitIdx = nodesInCorridor.indexOf(next);
+
+                        if (entryIdx !== -1 && exitIdx !== -1) {
+                            let passed = [];
+                            let nextLandmark = null;
+                            
+                            if (entryIdx < exitIdx) {
+                                for (let j = entryIdx + 1; j < exitIdx; j++) {
+                                    let node = nodesInCorridor[j];
+                                    if (!node.includes("Corridor") && !node.includes("Staircase") && !node.includes("Passage") && !node.includes("Lobby")) {
+                                        passed.push(formatNodeName(node));
+                                    }
+                                }
+                                if (passed.length === 0) {
+                                    for (let j = exitIdx + 1; j < nodesInCorridor.length; j++) {
+                                        let node = nodesInCorridor[j];
+                                        if (!node.includes("Corridor") && !node.includes("Staircase") && !node.includes("Passage") && !node.includes("Lobby")) {
+                                            nextLandmark = formatNodeName(node);
+                                            break;
+                                        }
+                                    }
+                                }
+                            } else {
+                                for (let j = entryIdx - 1; j > exitIdx; j--) {
+                                    let node = nodesInCorridor[j];
+                                    if (!node.includes("Corridor") && !node.includes("Staircase") && !node.includes("Passage") && !node.includes("Lobby")) {
+                                        passed.push(formatNodeName(node));
+                                    }
+                                }
+                                if (passed.length === 0) {
+                                    for (let j = exitIdx - 1; j >= 0; j--) {
+                                        let node = nodesInCorridor[j];
+                                        if (!node.includes("Corridor") && !node.includes("Staircase") && !node.includes("Passage") && !node.includes("Lobby")) {
+                                            nextLandmark = formatNodeName(node);
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            // Format strings for distinct output steps
+                            if (passed.length > 0) {
+                                hasPassedRooms = true;
+                                if (passed.length === 1) {
+                                    passedRoomsStr = `Continue walking past ${passed[0]}.`;
+                                } else {
+                                    let last = passed.pop();
+                                    passedRoomsStr = `Continue walking past ${passed.join(", ")} and ${last}.`;
+                                }
+                            } else if (nextLandmark) {
+                                isLandmark = true;
+                                passedRoomsStr = `(It is the first room on the path towards ${nextLandmark})`;
+                            }
+                        }
+                    }
+                }
+
+                // Add distinct numbered steps to the DOM output
+                if (i === route.length - 2) {
+                    if (hasPassedRooms) {
+                        instructions.push(`<div class="step-instruction">${stepCounter++}. ${passedRoomsStr}</div>`);
+                        instructions.push(`<div class="step-instruction"><strong>${stepCounter++}. Arrive at your destination: ${displayNext}.</strong></div>`);
+                    } else if (isLandmark) {
+                        instructions.push(`<div class="step-instruction"><strong>${stepCounter++}. Arrive at your destination: ${displayNext}.</strong> <span style="color:#718096; font-size:13.5px; display:block; margin-top:4px;">${passedRoomsStr}</span></div>`);
+                    } else {
+                        instructions.push(`<div class="step-instruction"><strong>${stepCounter++}. Arrive at your destination: ${displayNext}.</strong></div>`);
+                    }
+                } 
+                else if (next.includes("Staircase") && !current.includes("Staircase")) {
+                    let actionText = `Walk to the stairs (${displayNext}).`;
+                    if (hasPassedRooms) {
+                        instructions.push(`<div class="step-instruction">${stepCounter++}. ${passedRoomsStr}</div>`);
+                    }
+                    instructions.push(`<div class="step-instruction">${stepCounter++}. ${actionText}</div>`);
+                } 
+                else if (current.includes("Staircase") && next.includes("Staircase")) {
+                    instructions.push(`<div class="step-instruction">${stepCounter++}. Take the stairs to the next floor.</div>`);
+                } 
+                else if (next.includes("Corridor") || next.includes("Lobby") || next.includes("Passage")) {
+                    let actionText = `Enter the ${displayNext}.`;
+                    if (hasPassedRooms) {
+                        instructions.push(`<div class="step-instruction">${stepCounter++}. ${passedRoomsStr}</div>`);
+                    }
+                    instructions.push(`<div class="step-instruction">${stepCounter++}. ${actionText}</div>`);
+                } 
+                else {
+                    if (hasPassedRooms) {
+                        instructions.push(`<div class="step-instruction">${stepCounter++}. ${passedRoomsStr}</div>`);
+                    }
+                    instructions.push(`<div class="step-instruction">${stepCounter++}. Walk to ${displayNext}.</div>`);
+                }
+            }
+            return instructions.join("");
+        }
+
+        // ==========================================
+        // 5. MAIN EXECUTION
+        // ==========================================
+        function findRoute() {
+            const startInput = document.getElementById('start-room').value.trim().toLowerCase();
+            const endInput = document.getElementById('end-room').value.trim().toLowerCase();
+            const outputPanel = document.getElementById('route-output');
+
+            const startRoom = roomMap[startInput];
+            const endRoom = roomMap[endInput];
+
+            if (!startRoom || !endRoom) {
+                outputPanel.innerHTML = `<strong>Error:</strong> Room not found. Please select a valid location from the list.`;
+                outputPanel.style.color = "#e53e3e"; 
+                return;
+            }
+            
+            if (startRoom === "NEAREST_GENTS" || startRoom === "NEAREST_LADIES") {
+                outputPanel.innerHTML = `<strong>Error:</strong> You cannot start your journey from a generic location. Please specify exactly which room you are at.`;
+                outputPanel.style.color = "#e53e3e"; 
+                return;
+            }
+
+            if (startRoom === endRoom) {
+                outputPanel.innerHTML = `<strong>Notice:</strong> You are already at your destination!`;
+                outputPanel.style.color = "#3182ce"; 
+                return;
+            }
+
+            const route = findShortestPath(blockB, startRoom, endRoom);
+
+            if (route) {
+                outputPanel.style.color = "#2d3748"; 
+                outputPanel.innerHTML = generateTextDirections(route);
+            } else {
+                outputPanel.style.color = "#e53e3e";
+                outputPanel.innerText = "No clear path found between these locations.";
+            }
+        }
+
+        // ==========================================
+        // 6. ABOUT MODAL LOGIC
+        // ==========================================
+        function toggleAbout() {
+            const modal = document.getElementById('about-modal');
+            if (modal.style.display === 'flex') {
+                modal.style.display = 'none';
+            } else {
+                modal.style.display = 'flex';
+            }
+        }
+
+        function closeAboutOutside(event) {
+            const modal = document.getElementById('about-modal');
+            if (event.target === modal) {
+                modal.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
